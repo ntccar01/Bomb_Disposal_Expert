@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>機車行拆彈專家 - 電池維修特訓</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SweetAlert2 for beautiful modals (no standard alerts) -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .hide { display: none !important; }
+        .game-view { min-height: 100vh; display: flex; flex-direction: column; }
+        
+        /* Scanline effect for the game */
+        .scanlines::before {
+            content: " "; display: block; position: absolute; top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 50; background-size: 100% 2px, 3px 100%; pointer-events: none; opacity: 0.3;
+        }
+        
+        /* Custom scrollbar for manuals */
+        .custom-scroll::-webkit-scrollbar { width: 8px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body class="text-gray-800 antialiased overflow-x-hidden">
+
+    <!-- ========================================== -->
+    <!-- ⚠️ 教師請注意：在這裡貼上您的 GAS API 網址 ⚠️ -->
+    <!-- ========================================== -->
+    <script>
+        const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxFuwA2NdYToRgEVPyDoYzHwmULXUKDN1xRF2dsw6FwEXKBPJt5PERLyx1sSMSu0w5GrQ/exec"; // <-- 已替換為您的專屬網址
+    </script>
+
+    <!-- 視圖 1：登入與角色選擇 -->
+    <div id="view-login" class="game-view bg-gradient-to-br from-gray-900 to-gray-700 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-yellow-500"></div>
+            
+            <div class="text-center mb-6">
+                <i class="fa-solid fa-wrench text-5xl text-yellow-500 mb-3"></i>
+                <h1 class="text-2xl font-bold text-gray-800">修車廠拆彈專家</h1>
+                <p class="text-sm text-gray-500">電動二輪車電池維修特訓</p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex space-x-2">
+                    <input type="text" id="input-class" placeholder="班級 (例: 汽車一)" class="w-1/2 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-400 focus:outline-none">
+                    <input type="number" id="input-seat" placeholder="座號" class="w-1/2 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-400 focus:outline-none">
+                </div>
+                <input type="text" id="input-name" placeholder="姓名" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-400 focus:outline-none">
+                <input type="number" id="input-group" placeholder="小組編號 (同組請輸入相同數字)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-400 focus:outline-none">
+                
+                <div class="pt-4 border-t border-gray-200">
+                    <p class="text-center text-sm font-bold text-gray-700 mb-3">請選擇您的職位</p>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="startGame('學徒')" class="flex flex-col items-center justify-center p-4 border-2 border-blue-500 rounded-xl hover:bg-blue-50 transition">
+                            <i class="fa-solid fa-screwdriver text-3xl text-blue-500 mb-2"></i>
+                            <span class="font-bold text-blue-700">黑手學徒</span>
+                            <span class="text-xs text-gray-500 mt-1">動手操作機台</span>
+                        </button>
+                        <button onclick="startGame('顧問')" class="flex flex-col items-center justify-center p-4 border-2 border-green-500 rounded-xl hover:bg-green-50 transition">
+                            <i class="fa-solid fa-book-open text-3xl text-green-500 mb-2"></i>
+                            <span class="font-bold text-green-700">技術顧問</span>
+                            <span class="text-xs text-gray-500 mt-1">翻閱維修手冊</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 教師後台入口 -->
+            <div class="mt-8 text-center">
+                <button onclick="showTeacherLogin()" class="text-xs text-gray-400 hover:text-gray-600 underline"><i class="fa-solid fa-lock mr-1"></i>教師後台</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視圖 2：學徒遊戲畫面 (機台操作) -->
+    <div id="view-apprentice" class="hide game-view bg-gray-900 text-white relative scanlines p-4 sm:p-8">
+        <div class="max-w-3xl mx-auto w-full flex flex-col h-full">
+            <!-- 頂部資訊列 -->
+            <div class="flex justify-between items-center bg-gray-800 border-2 border-gray-700 rounded-lg p-4 mb-6 shadow-lg">
+                <div class="flex items-center space-x-4">
+                    <div class="text-yellow-400 font-mono text-xl"><i class="fa-solid fa-user-gear mr-2"></i><span id="apprentice-name">學徒</span></div>
+                    <div class="bg-red-900 text-red-100 px-3 py-1 rounded font-bold text-sm">目標：修復 5 台故障機車</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm text-gray-400">總耗時</div>
+                    <div id="timer-display" class="text-2xl font-mono text-green-400 font-bold">00:00</div>
+                </div>
+            </div>
+
+            <!-- 任務視窗 -->
+            <div class="bg-gray-800 border-4 border-blue-900 rounded-xl p-6 flex-grow flex flex-col shadow-[0_0_15px_rgba(30,58,138,0.5)]">
+                <div class="flex justify-between items-end mb-4 border-b border-gray-600 pb-2">
+                    <h2 class="text-2xl font-bold text-blue-400"><i class="fa-solid fa-motorcycle mr-2"></i>任務 <span id="q-current">1</span>/5</h2>
+                    <div id="error-counter" class="text-red-400 text-sm font-bold">失誤次數: 0</div>
+                </div>
+                
+                <!-- 題目內容 -->
+                <div class="flex-grow flex flex-col justify-center">
+                    <div class="bg-black border border-gray-700 rounded-lg p-6 mb-8 text-center min-h-[150px] flex items-center justify-center">
+                        <p id="q-text" class="text-xl md:text-2xl leading-relaxed font-bold text-gray-100">載入任務中...</p>
+                    </div>
+
+                    <!-- 選項按鈕 -->
+                    <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- 按鈕由 JS 動態生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 視圖 3：顧問遊戲畫面 (維修手冊) -->
+    <div id="view-consultant" class="hide game-view bg-amber-50 p-2 sm:p-4 md:p-8">
+        <div class="max-w-4xl mx-auto w-full bg-white shadow-2xl rounded-sm border-l-8 border-amber-800 flex flex-col h-full md:h-[90vh]">
+            
+            <!-- 手冊標題 -->
+            <div class="bg-amber-100 border-b border-amber-300 p-4 flex justify-between items-center">
+                <div>
+                    <h1 class="text-2xl font-bold text-amber-900"><i class="fa-solid fa-book mr-2"></i>電動二輪車 內部維修機密手冊</h1>
+                    <p class="text-sm text-amber-700 mt-1">顧問 <span id="consultant-name" class="font-bold"></span> 專屬查閱用，請口頭指揮學徒操作</p>
+                </div>
+                <button onclick="endConsultantMission()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded font-bold shadow transition text-sm">
+                    任務完成離開 <i class="fa-solid fa-sign-out-alt ml-1"></i>
+                </button>
+            </div>
+
+            <!-- 手冊內容區 (可滾動) -->
+            <div class="p-6 flex-grow overflow-y-auto custom-scroll space-y-8 bg-[url('https://www.transparenttextures.com/patterns/cream-paper.png')]">
+                
+                <!-- Chapter 1 -->
+                <section class="border-2 border-amber-800 p-5 rounded relative bg-white bg-opacity-80">
+                    <div class="absolute -top-3 left-4 bg-amber-800 text-white px-3 py-1 text-sm font-bold rounded">CH1. 名詞辭典</div>
+                    <ul class="list-disc pl-5 mt-4 space-y-3 text-gray-800 text-lg">
+                        <li><span class="font-bold text-amber-900 bg-amber-200 px-1">能量密度</span>：電池單位體積或「重量」之「能量單位」 (Wh/Kg)。</li>
+                        <li><span class="font-bold text-amber-900">功率密度</span>：電池單位體積或重量所能「釋放的能量」 (W/Kg)。</li>
+                        <li><span class="font-bold text-amber-900">過充電</span>：超過規定的充電終止電壓而繼續充電的過程。</li>
+                        <li><span class="font-bold text-amber-900">自放電率</span>：電池不管有無使用，都會引起電量損失的現象。</li>
+                    </ul>
+                </section>
+
+                <!-- Chapter 2 -->
+                <section class="border-2 border-amber-800 p-5 rounded relative bg-white bg-opacity-80">
+                    <div class="absolute -top-3 left-4 bg-amber-800 text-white px-3 py-1 text-sm font-bold rounded">CH2. 電池規格比較表</div>
+                    <div class="overflow-x-auto mt-4">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-amber-200">
+                                    <th class="border border-amber-400 p-2">電池類型</th>
+                                    <th class="border border-amber-400 p-2 text-center">鉛酸電池</th>
+                                    <th class="border border-amber-400 p-2 text-center text-red-600 font-bold">磷酸鋰鐵電池</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-gray-800 text-lg">
+                                <tr><td class="border border-amber-400 p-2 font-bold">工作電壓(V)</td><td class="border border-amber-400 p-2 text-center">2</td><td class="border border-amber-400 p-2 text-center">3.3</td></tr>
+                                <tr class="bg-amber-50"><td class="border border-amber-400 p-2 font-bold">循環壽命(次)</td><td class="border border-amber-400 p-2 text-center">400</td><td class="border border-amber-400 p-2 text-center text-red-600 font-bold">&gt; 2000</td></tr>
+                                <tr><td class="border border-amber-400 p-2 font-bold">自放電率</td><td class="border border-amber-400 p-2 text-center">5~20% / 月</td><td class="border border-amber-400 p-2 text-center">極低</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Chapter 3 -->
+                <section class="border-2 border-amber-800 p-5 rounded relative bg-white bg-opacity-80">
+                    <div class="absolute -top-3 left-4 bg-amber-800 text-white px-3 py-1 text-sm font-bold rounded">CH3. 常見故障排除</div>
+                    <div class="mt-4 space-y-4 text-gray-800 text-lg">
+                        <div class="bg-red-50 p-3 border-l-4 border-red-500">
+                            <h3 class="font-bold text-red-700">狀況 A：電池不儲存電 (漏電)</h3>
+                            <p>原因排查：1. 電源鎖開關忘記斷開。 2. <span class="bg-yellow-200 font-bold">電源部位絕緣不良</span>，造成電池自放電過大。</p>
+                        </div>
+                        <div class="bg-blue-50 p-3 border-l-4 border-blue-500">
+                            <h3 class="font-bold text-blue-700">狀況 B：新裝電池起動時電壓降得快</h3>
+                            <p>原因排查：1. <span class="bg-yellow-200 font-bold">使用了規格不合電池</span>。 2. <span class="bg-yellow-200 font-bold">電池連線短路</span>。 3. 電池容量偏低。</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Chapter 4 -->
+                <section class="border-4 border-red-600 p-5 rounded relative bg-red-50 shadow-[0_0_15px_rgba(220,38,38,0.3)]">
+                    <div class="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-red-600 text-white px-4 py-1 text-lg font-bold rounded-full animate-pulse flex items-center">
+                        <i class="fa-solid fa-triangle-exclamation mr-2"></i> ⚠️ 絕對警告事項 ⚠️
+                    </div>
+                    <div class="mt-4 text-gray-900 text-xl font-bold text-center leading-relaxed">
+                        當電池突然 <span class="text-red-600 text-2xl">失去起動能力</span> 時：<br>
+                        <span class="underline decoration-red-500 decoration-4">不可更換單一電池，必須「整組更換」！</span><br>
+                        <span class="text-base font-normal text-gray-700 mt-2 block">原因：電池間特性不均衡，單體電池步調不同會影響整組性能。</span>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- 視圖 4：結算畫面 -->
+    <div id="view-result" class="hide game-view bg-gray-900 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md text-center">
+            <div id="result-icon" class="text-6xl mb-4 text-green-500"><i class="fa-solid fa-circle-check"></i></div>
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">任務完成！</h1>
+            <p class="text-gray-600 mb-6">資料已傳送至總部資料庫</p>
+            
+            <div class="bg-gray-100 rounded-lg p-4 mb-6 text-left space-y-2 text-lg">
+                <div class="flex justify-between border-b pb-2">
+                    <span class="text-gray-500">姓名</span>
+                    <span id="res-name" class="font-bold"></span>
+                </div>
+                <div class="flex justify-between border-b pb-2">
+                    <span class="text-gray-500">角色</span>
+                    <span id="res-role" class="font-bold"></span>
+                </div>
+                <div class="flex justify-between border-b pb-2">
+                    <span class="text-gray-500">耗時</span>
+                    <span id="res-time" class="font-bold text-blue-600"></span>
+                </div>
+                <div class="flex justify-between border-b pb-2">
+                    <span class="text-gray-500">失誤</span>
+                    <span id="res-errors" class="font-bold text-red-500"></span>
+                </div>
+                <div class="flex justify-between text-xl mt-2">
+                    <span class="font-bold text-gray-800">最終積分</span>
+                    <span id="res-score" class="font-bold text-green-600"></span>
+                </div>
+            </div>
+
+            <button onclick="resetToHome()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition shadow-lg">
+                返回首頁 <i class="fa-solid fa-home ml-1"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 視圖 5：教師後台 -->
+    <div id="view-teacher" class="hide game-view bg-gray-100 p-4 sm:p-8">
+        <div class="max-w-6xl mx-auto">
+            <!-- Header -->
+            <div class="bg-white rounded-xl shadow p-6 mb-6 flex flex-col md:flex-row justify-between items-center border-t-4 border-purple-600">
+                <div class="mb-4 md:mb-0">
+                    <h1 class="text-3xl font-bold text-gray-800"><i class="fa-solid fa-chart-line text-purple-600 mr-2"></i>課堂即時戰報</h1>
+                    <p class="text-gray-500 mt-1">目前接收狀態：<span id="dashboard-status" class="font-bold px-2 py-1 rounded bg-gray-200">讀取中...</span></p>
+                </div>
+                
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="fetchDashboard()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded shadow transition">
+                        <i class="fa-solid fa-sync-alt mr-1"></i> 重新整理
+                    </button>
+                    <button onclick="changeStatus('進行中')" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded shadow transition">
+                        ▶ 開放
+                    </button>
+                    <button onclick="changeStatus('暫停')" class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded shadow transition">
+                        ⏸ 暫停
+                    </button>
+                    <button onclick="changeStatus('截止')" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded shadow transition">
+                        ⏹ 截止
+                    </button>
+                    <button onclick="backupAndClear()" class="bg-gray-700 hover:bg-gray-800 text-white px-4 py-2 rounded shadow transition ml-4">
+                        <i class="fa-solid fa-broom mr-1"></i> 備份並換班
+                    </button>
+                    <button onclick="logoutTeacher()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded shadow transition ml-2">
+                        登出
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="bg-white rounded-xl shadow overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-purple-100 text-purple-900 border-b border-purple-200">
+                                <th class="p-4 font-bold">名次</th>
+                                <th class="p-4 font-bold">班級</th>
+                                <th class="p-4 font-bold">座號</th>
+                                <th class="p-4 font-bold">姓名</th>
+                                <th class="p-4 font-bold">小組</th>
+                                <th class="p-4 font-bold">角色</th>
+                                <th class="p-4 font-bold text-right">積分</th>
+                                <th class="p-4 font-bold text-right">錯誤</th>
+                                <th class="p-4 font-bold text-right">耗時(秒)</th>
+                                <th class="p-4 font-bold text-right">繳交時間</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-tbody" class="divide-y divide-gray-200 text-gray-700">
+                            <tr><td colspan="10" class="p-8 text-center text-gray-500">點擊「重新整理」獲取資料</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- JavaScript 邏輯區 -->
+    <script>
+        // ================= 全域變數 =================
+        let currentUser = {};
+        let gameTimer = null;
+        let timeElapsed = 0;
+        let errors = 0;
+        let currentQuestionIndex = 0;
+        let teacherPassword = "";
+
+        // ================= 題庫設計 (基於教材) =================
+        const questions = [
+            {
+                text: "客人問：這顆電池每一公斤可以裝多少能量，我要看規格表上的哪一個數據？",
+                options: ["功率密度 (W/Kg)", "能量密度 (Wh/Kg)", "過充電"],
+                answer: 1, // 索引 1
+                hint: "老塞甲廣播：猴死囝仔！仔細聽好，是問單位重量裝多少「能量」啦！快叫顧問翻第一頁！"
+            },
+            {
+                text: "客人想升級電池，要求『工作電壓 3.3V』且『循環壽命超過 2000 次』，我要幫他叫哪一種料？",
+                options: ["鉛酸電池", "磷酸鋰鐵電池"],
+                answer: 1,
+                hint: "老塞甲廣播：壽命超過2000次，這可是高級貨，絕對不是傳統的那種喔！去看表格！"
+            },
+            {
+                text: "慘了！客人的車放兩天就沒電（不儲存電），除了電源鎖沒關，還可能是什麼原因？",
+                options: ["電池充太飽導致過充電", "電源部位絕緣不良造成自放電過大"],
+                answer: 1,
+                hint: "老塞甲廣播：電一直偷偷漏掉，是不是哪邊「絕緣」沒做好？快查故障手冊！"
+            },
+            {
+                text: "客人機車完全發不動（失去起動能力），我量了一下發現只有一顆電池壞掉。師傅，我可以只換那顆壞掉的幫客人省錢嗎？",
+                options: ["不行，電池間特性須均衡，必須「整組更換」", "可以，只要換掉那顆單一電池就好"],
+                answer: 0,
+                hint: "老塞甲廣播：一台車的輪胎如果只換一顆新的，跑起來會平穩嗎？電池也是一樣的道理啊！給我整組換掉！"
+            },
+            {
+                text: "剛裝上去的新電池，一起動電壓就掉超快！這可能是什麼問題？",
+                options: ["自放電率太低", "使用了規格不合電池或連線短路"],
+                answer: 1,
+                hint: "老塞甲廣播：新電池就掉電，八成是「規格不對」或是線路阿斯(短路)到了啦！"
+            }
+        ];
+
+        // ================= 畫面切換控制 =================
+        function switchView(viewId) {
+            document.querySelectorAll('.game-view').forEach(v => v.classList.add('hide'));
+            document.getElementById(viewId).classList.remove('hide');
+            window.scrollTo(0, 0);
+        }
+
+        // 軟體重置，避免 GAS 重新整理產生錯誤
+        function resetToHome() {
+            currentUser = {};
+            timeElapsed = 0;
+            errors = 0;
+            currentQuestionIndex = 0;
+            if(gameTimer) clearInterval(gameTimer);
+            
+            document.getElementById('input-class').value = '';
+            document.getElementById('input-seat').value = '';
+            document.getElementById('input-name').value = '';
+            document.getElementById('input-group').value = '';
+            
+            switchView('view-login');
+        }
+
+        // ================= 學生端邏輯 =================
+        function startGame(role) {
+            if(GAS_API_URL === "請將您的_GAS_網址貼在這裡" || GAS_API_URL === "") {
+                Swal.fire('系統設定未完成', '老師尚未綁定資料庫網址，遊戲無法啟動。', 'error');
+                return;
+            }
+
+            const cName = document.getElementById('input-class').value.trim();
+            const seat = document.getElementById('input-seat').value.trim();
+            const sName = document.getElementById('input-name').value.trim();
+            const group = document.getElementById('input-group').value.trim();
+
+            if(!cName || !seat || !sName || !group) {
+                Swal.fire('請填寫完整', '所有欄位（包含小組）都必須填寫喔！', 'warning');
+                return;
+            }
+
+            currentUser = { className: cName, seatNumber: seat, studentName: sName, group: group, role: role };
+
+            if(role === '學徒') {
+                document.getElementById('apprentice-name').innerText = `${group}組 - ${sName} (學徒)`;
+                switchView('view-apprentice');
+                startTimer();
+                loadQuestion();
+            } else {
+                document.getElementById('consultant-name').innerText = `${group}組 - ${sName}`;
+                switchView('view-consultant');
+                // 顧問不跑倒數計時，他慢慢查，由學徒控制節奏
+            }
+        }
+
+        // 計時器
+        function startTimer() {
+            timeElapsed = 0;
+            const display = document.getElementById('timer-display');
+            gameTimer = setInterval(() => {
+                timeElapsed++;
+                const m = String(Math.floor(timeElapsed / 60)).padStart(2, '0');
+                const s = String(timeElapsed % 60).padStart(2, '0');
+                display.innerText = `${m}:${s}`;
+            }, 1000);
+        }
+
+        // 載入題目 (學徒視角)
+        function loadQuestion() {
+            if (currentQuestionIndex >= questions.length) {
+                finishGameApprentice();
+                return;
+            }
+
+            const q = questions[currentQuestionIndex];
+            document.getElementById('q-current').innerText = currentQuestionIndex + 1;
+            document.getElementById('q-text').innerText = q.text;
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            
+            q.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'bg-gray-700 hover:bg-blue-600 border-2 border-gray-600 hover:border-blue-400 text-white font-bold py-4 px-6 rounded-lg shadow transition text-left text-lg';
+                btn.innerHTML = `<span class="inline-block w-8 h-8 bg-black bg-opacity-30 rounded-full text-center leading-8 mr-3">${String.fromCharCode(65+index)}</span> ${opt}`;
+                btn.onclick = () => checkAnswer(index);
+                container.appendChild(btn);
+            });
+        }
+
+        // 檢查答案
+        function checkAnswer(selectedIndex) {
+            const q = questions[currentQuestionIndex];
+            if (selectedIndex === q.answer) {
+                // 答對
+                Swal.fire({
+                    title: '修復成功！', icon: 'success', timer: 1000, showConfirmButton: false, background: '#1f2937', color: '#fff'
+                });
+                currentQuestionIndex++;
+                setTimeout(loadQuestion, 1000);
+            } else {
+                // 答錯，觸發鷹架提示
+                errors++;
+                document.getElementById('error-counter').innerText = `失誤次數: ${errors}`;
+                Swal.fire({
+                    title: '機台發出異音！(答錯)',
+                    text: q.hint,
+                    icon: 'warning',
+                    confirmButtonText: '收到，我再跟顧問確認！',
+                    confirmButtonColor: '#d33',
+                    background: '#1f2937', color: '#fff'
+                });
+            }
+        }
+
+        // 結算 (學徒)
+        function finishGameApprentice() {
+            clearInterval(gameTimer);
+            
+            // 計算積分：基本分 1000，扣除耗時(每秒-2)，扣除錯誤(每次-50)
+            let score = 1000 - (timeElapsed * 2) - (errors * 50);
+            if(score < 100) score = 100; // 保底 100 分
+
+            const gameData = {
+                ...currentUser,
+                score: score,
+                errors: errors,
+                timeSpent: timeElapsed
+            };
+
+            showResultScreen(gameData);
+            submitToGAS(gameData);
+        }
+
+        // 結算 (顧問：主動離開)
+        function endConsultantMission() {
+            Swal.fire({
+                title: '確定任務完成？',
+                text: '學徒已經把5台車都修好了嗎？',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: '是的，修好了',
+                cancelButtonText: '還沒'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const gameData = {
+                        ...currentUser,
+                        score: 500, // 顧問固定輔助分
+                        errors: 0,
+                        timeSpent: 0
+                    };
+                    showResultScreen(gameData);
+                    submitToGAS(gameData);
+                }
+            });
+        }
+
+        function showResultScreen(data) {
+            document.getElementById('res-name').innerText = data.studentName;
+            document.getElementById('res-role').innerText = data.role;
+            document.getElementById('res-time').innerText = data.timeSpent > 0 ? `${data.timeSpent} 秒` : '輔助完成';
+            document.getElementById('res-errors').innerText = data.errors + ' 次';
+            document.getElementById('res-score').innerText = data.score + ' 分';
+            switchView('view-result');
+        }
+
+        // ================= GAS API 呼叫區 =================
+        async function callGAS(action, payload = {}) {
+            if(GAS_API_URL === "請將您的_GAS_網址貼在這裡" || GAS_API_URL === "") {
+                Swal.fire('錯誤', '未綁定 GAS 網址', 'error');
+                return null;
+            }
+
+            try {
+                const response = await fetch(GAS_API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 避免 CORS preflight
+                    body: JSON.stringify({ action: action, ...payload })
+                });
+                return await response.json();
+            } catch (err) {
+                console.error("API Error:", err);
+                Swal.fire('連線失敗', '無法連接到後端資料庫，請檢查網路或網址是否正確。', 'error');
+                return null;
+            }
+        }
+
+        async function submitToGAS(data) {
+            Swal.fire({ title: '上傳戰報中...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            const res = await callGAS("submitScore", { data: data });
+            
+            if (res && res.success) {
+                Swal.fire({ title: '上傳成功', text: res.message, icon: 'success', timer: 2000, showConfirmButton: false });
+            } else if (res) {
+                Swal.fire('上傳失敗', res.error, 'error');
+                document.getElementById('result-icon').innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-500"></i>';
+            }
+        }
+
+        // ================= 教師後台邏輯 =================
+        function showTeacherLogin() {
+            Swal.fire({
+                title: '教師後台登入',
+                input: 'password',
+                inputPlaceholder: '請輸入管理密碼',
+                showCancelButton: true,
+                confirmButtonText: '登入',
+                cancelButtonText: '取消'
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    teacherPassword = result.value;
+                    fetchDashboard();
+                }
+            });
+        }
+
+        function logoutTeacher() {
+            teacherPassword = "";
+            switchView('view-login');
+        }
+
+        async function fetchDashboard() {
+            Swal.fire({ title: '載入戰報中...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            const res = await callGAS("getDashboard", { password: teacherPassword });
+            
+            if (res && res.success) {
+                Swal.close();
+                switchView('view-teacher');
+                
+                // 更新狀態標籤
+                const statusBadge = document.getElementById('dashboard-status');
+                statusBadge.innerText = res.status;
+                statusBadge.className = 'font-bold px-2 py-1 rounded text-white ' + 
+                    (res.status === '進行中' ? 'bg-green-500' : (res.status === '暫停' ? 'bg-yellow-500' : 'bg-red-500'));
+
+                // 渲染表格 (排除空資料並依照積分排序)
+                const tbody = document.getElementById('dashboard-tbody');
+                tbody.innerHTML = '';
+                
+                if (res.scores.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="10" class="p-8 text-center text-gray-500">目前尚無資料</td></tr>';
+                    return;
+                }
+
+                // 資料格式: ["時間戳記", "班級", "座號", "姓名", "小組", "角色", "積分", "錯誤次數", "耗時"]
+                const validScores = res.scores.filter(row => row[1] !== "");
+                // 依照積分降冪排序 (字串轉數字)
+                validScores.sort((a, b) => parseInt(b[6] || 0) - parseInt(a[6] || 0));
+
+                validScores.forEach((row, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-purple-50 transition";
+                    
+                    // 名次標章
+                    let rankHtml = `<span class="font-bold text-gray-500">${index + 1}</span>`;
+                    if(index === 0) rankHtml = `<span class="bg-yellow-400 text-yellow-900 px-2 py-1 rounded-full text-xs font-bold shadow"><i class="fa-solid fa-crown mr-1"></i>1</span>`;
+                    if(index === 1) rankHtml = `<span class="bg-gray-300 text-gray-800 px-2 py-1 rounded-full text-xs font-bold shadow">2</span>`;
+                    if(index === 2) rankHtml = `<span class="bg-orange-300 text-orange-900 px-2 py-1 rounded-full text-xs font-bold shadow">3</span>`;
+
+                    tr.innerHTML = `
+                        <td class="p-4 border-b">${rankHtml}</td>
+                        <td class="p-4 border-b">${row[1]}</td>
+                        <td class="p-4 border-b">${row[2]}</td>
+                        <td class="p-4 border-b font-bold">${row[3]}</td>
+                        <td class="p-4 border-b">第 ${row[4]} 組</td>
+                        <td class="p-4 border-b"><span class="px-2 py-1 rounded text-xs ${row[5]==='學徒' ? 'bg-blue-100 text-blue-800':'bg-green-100 text-green-800'}">${row[5]}</span></td>
+                        <td class="p-4 border-b text-right font-bold text-purple-700">${row[6]}</td>
+                        <td class="p-4 border-b text-right text-red-500">${row[7]}</td>
+                        <td class="p-4 border-b text-right">${row[8]}</td>
+                        <td class="p-4 border-b text-right text-xs text-gray-400">${new Date(row[0]).toLocaleTimeString()}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } else if (res) {
+                Swal.fire('登入失敗', res.error, 'error');
+                teacherPassword = "";
+            }
+        }
+
+        async function changeStatus(newStatus) {
+            Swal.fire({ title: '修改狀態中...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+            const res = await callGAS("changeStatus", { password: teacherPassword, status: newStatus });
+            if (res && res.success) {
+                Swal.fire('成功', `系統狀態已改為：${newStatus}`, 'success');
+                fetchDashboard(); // 重新整理
+            } else if (res) {
+                Swal.fire('失敗', res.error, 'error');
+            }
+        }
+
+        async function backupAndClear() {
+            Swal.fire({
+                title: '確定要備份並清空嗎？',
+                text: "這會將目前的戰報移動到新分頁，並清空原表供下個班級使用。",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: '是的，換班級！',
+                cancelButtonText: '取消'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({ title: '處理中...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    const res = await callGAS("backupAndClear", { password: teacherPassword });
+                    if (res && res.success) {
+                        Swal.fire('完成', res.message, 'success');
+                        fetchDashboard();
+                    } else if (res) {
+                        Swal.fire('失敗', res.error, 'error');
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
